@@ -1,0 +1,798 @@
+{
+  "name": "Emergency Blood Donor Finder",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Blood request",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "patient_name"
+            },
+            {
+              "fieldLabel": "blood_group"
+            },
+            {
+              "fieldLabel": "city"
+            },
+            {
+              "fieldLabel": "hospital"
+            },
+            {
+              "fieldLabel": "contact_email"
+            },
+            {
+              "fieldLabel": "units_needed"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "On form submission",
+      "webhookId": "96c37844-d500-4496-9854-9c9fe6018e0e"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1BiySZNzjat_xY1thSHiVuX4gn54yGNDqWBco-EJqz20",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Donors",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('On form submission').first().json; const need=String(req.blood_group||'').trim().toUpperCase(); const city=String(req.city||'').trim().toLowerCase(); const can={'O-':['O-','O+','A-','A+','B-','B+','AB-','AB+'],'O+':['O+','A+','B+','AB+'],'A-':['A-','A+','AB-','AB+'],'A+':['A+','AB+'],'B-':['B-','B+','AB-','AB+'],'B+':['B+','AB+'],'AB-':['AB-','AB+'],'AB+':['AB+']}; const now=Date.now(); const ranked=$input.all().map(i=>i.json).filter(d=>{const g=String(d.blood_group||'').trim().toUpperCase(); if(!(can[g]||[]).includes(need)) return false; if(!d.email) return false; const last=d.last_donation_date?new Date(d.last_donation_date).getTime():0; return !last||(now-last>=90*86400000);}).sort((a,b)=>{const ac=String(a.city||'').trim().toLowerCase()===city?0:1; const bc=String(b.city||'').trim().toLowerCase()===city?0:1; if(ac!==bc) return ac-bc; const at=a.last_donation_date?new Date(a.last_donation_date).getTime():0; const bt=b.last_donation_date?new Date(b.last_donation_date).getTime():0; return at-bt;}); const donors=ranked.slice(0,5); const next_donors=ranked.slice(5,10); const fmt=d=>`${d.name||''} (${d.blood_group||''}, ${d.city||''}) ${d.email||''} ${d.phone||''} last:${d.last_donation_date||'never'}`; const whatsapp_message=`🩸 URGENT BLOOD NEEDED 🩸\\nBlood Group: ${req.blood_group||''}\\nPatient: ${req.patient_name||''}\\nHospital: ${req.hospital||''}, ${req.city||''}\\nUnits: ${req.units_needed||''}\\nContact: ${req.contact_email||''}\\nPlease share / reply if you can donate. JazakAllah`; const wa_share_link='https://wa.me/?text='+encodeURIComponent(whatsapp_message); return [{json:{found:donors.length>0,request:req,donors,donor_emails:donors.map(d=>d.email).join(','),donor_list:donors.map(fmt).join('<br>'),next_donors,next_donor_emails:next_donors.map(d=>d.email).join(','),next_donor_list:next_donors.map(fmt).join('<br>'),whatsapp_message,wa_share_link,status:'unfulfilled'}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "leftValue": "={{  $json.found }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{  $json.donor_emails }}",
+        "subject": "=Urgent blood needed: {{  $json.request.blood_group }} in {{  $json.request.city }}",
+        "message": "=Urgent blood needed.<br>Patient: {{ $json.request.patient_name }}<br>Blood group: {{ $json.request.blood_group }}<br>Units needed: {{ $json.request.units_needed }}<br>Hospital: {{ $json.request.hospital }}, {{ $json.request.city }}<br>Contact: {{ $json.request.contact_email }}<br>Please reply urgently if you can donate.<br><br>Forward on WhatsApp:<br>{{ $json.whatsapp_message }}<br>{{ $json.wa_share_link",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Send a message",
+      "webhookId": "a1d30bd5-9657-4dc6-9e7e-55ded8012ec1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1BiySZNzjat_xY1thSHiVuX4gn54yGNDqWBco-EJqz20",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Blood Request Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "patient_name": "={{ $('Code in JavaScript').first().json.request?.patient_name || $('Code in JavaScript').first().json.patient_name}}",
+            "blood_group": "={{ $('Code in JavaScript').first().json.request?.blood_group || $('Code in JavaScript').first().json.blood_group}}",
+            "hospital": "={{ $('Code in JavaScript').first().json.request?.hospital || $('Code in JavaScript').first().json.hospital}}",
+            "city": "={{ $('Code in JavaScript').first().json.request?.city || $('Code in JavaScript').first().json.city}}",
+            "units_needed": "={{ $('Code in JavaScript').first().json.request.units_needed}}",
+            "contact_email": "={{ $('Code in JavaScript').first().json.request?.contact_email || $('Code in JavaScript').first().json.contact_email}}",
+            "donor_list": "={{ $('Code in JavaScript').first().json.donor_list}}",
+            "whatsapp_message": "={{ $('Code in JavaScript').first().json.whatsapp_message}}",
+            "wa_share_link": "={{ $('Code in JavaScript').first().json.wa_share_link}}",
+            "status": "={{ $('Code in JavaScript').first().json.status}}",
+            "notified_at": "={{ $now.toISO()}}",
+            "next_donor_emails": "={{ $('Code in JavaScript').first().json.next_donor_emails}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "blood_group",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "hospital",
+              "displayName": "hospital",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "units_needed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "contact_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "donor_list",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "whatsapp_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "wa_share_link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "notified_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "confirmed_donor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "next_donor_emails",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        -96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "your-email@example.com",
+        "subject": "Blood request: no eligible donor found",
+        "message": "=No eligible donor found.<br>Patient: {{ $json.request.patient_name }}<br>Blood group: {{ $json.request.blood_group }}<br>Units needed: {{ $json.request.units_needed }}<br>Hospital: {{ $json.request.hospital }}, {{ $json.request.city }}<br>Contact: {{ $json.request.contact_email",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Send a message1",
+      "webhookId": "95b7d581-bf09-4996-bf54-f3a55b86b225",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "Emergency Blood Donor Finder + Escalation + WhatsApp: 1. Blood request form 2. Read donors sheet (name,blood_group,city,email,phone,last_donation_date) 3. Code compatibility, 90-day eligibility, same city first, top5 + next donors 6-10, whatsapp_message + wa.me share link 4. Gmail donors with Forward on WhatsApp + append log (incl whatsapp_message) 5. Wait 2 hours -> read request log -> Code checks unfulfilled/no confirmed donor -> If unfulfilled Gmail escalation to next_donor_emails + append escalated; if fulfilled end. Cooldown: separate Blood Donor Confirmation workflow updates last_donation_date/cooldown + thank-you."
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        928,
+        32
+      ],
+      "typeVersion": 1,
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "hours"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        1344,
+        -96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Wait",
+      "webhookId": "a74e8399-d115-4c9e-8e1c-04ae22fe05fd"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1BiySZNzjat_xY1thSHiVuX4gn54yGNDqWBco-EJqz20",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Blood Request Log",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1568,
+        -96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Get row(s) in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const match=$('Code in JavaScript').first().json; const req=match.request||{}; const rows=$input.all().map(i=>i.json); const same=rows.filter(r=>String(r.patient_name||'').toLowerCase()===String(req.patient_name||'').toLowerCase()||String(r.contact_email||'').toLowerCase()===String(req.contact_email||'').toLowerCase()); const fulfilled=same.some(r=>['fulfilled','confirmed','donated','completed'].includes(String(r.status||'').trim().toLowerCase())||r.confirmed_donor); const unfulfilled=!fulfilled; return [{json:{unfulfilled,request:req,next_donor_emails:match.next_donor_emails||'',next_donor_list:match.next_donor_list||'',donor_list:match.donor_list||'',whatsapp_message:match.whatsapp_message||'',wa_share_link:match.wa_share_link||'',status:unfulfilled?'escalated':'fulfilled'}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        -96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "leftValue": "={{  $json.unfulfilled }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2016,
+        -96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{  $json.next_donor_emails || 'your-email@example.com' }}",
+        "subject": "=Escalation: urgent blood still needed: {{  $json.request.blood_group }} in {{  $json.request.city }}",
+        "message": "=Escalation after 2 hours: blood still needed.<br>Patient: {{ $json.request.patient_name }}<br>Blood group: {{ $json.request.blood_group }}<br>Units: {{ $json.request.units_needed }}<br>Hospital: {{ $json.request.hospital }}, {{ $json.request.city }}<br>Contact: {{ $json.request.contact_email }}<br><br>Forward on WhatsApp:<br>{{ $json.whatsapp_message }}<br>{{ $json.wa_share_link",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        -192
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Send a message2",
+      "webhookId": "13914b74-2cab-48e3-82ef-daf8211d233a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1BiySZNzjat_xY1thSHiVuX4gn54yGNDqWBco-EJqz20",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Blood Request Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "patient_name": "={{ $('Code in JavaScript1').first().json.request.patient_name}}",
+            "blood_group": "={{ $('Code in JavaScript1').first().json.request.blood_group}}",
+            "hospital": "={{ $('Code in JavaScript1').first().json.request.hospital}}",
+            "city": "={{ $('Code in JavaScript1').first().json.request.city}}",
+            "units_needed": "={{ $('Code in JavaScript1').first().json.request.units_needed}}",
+            "contact_email": "={{ $('Code in JavaScript1').first().json.request.contact_email}}",
+            "status": "escalated",
+            "notified_at": "={{ $now.toISO()}}",
+            "next_donor_emails": "={{ $('Code in JavaScript1').first().json.next_donor_emails}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "blood_group",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "hospital",
+              "displayName": "hospital",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "units_needed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "contact_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "donor_list",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "whatsapp_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "wa_share_link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "notified_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "confirmed_donor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "next_donor_emails",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2464,
+        -192
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message2": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "944bb5b1-4b0a-464e-8b0b-595d4a7f4d26",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4d9cabd9d2af1fb89a673e6f4e6b6d00796d8446c4dd7542c7fe8a2b8c2753e4"
+  },
+  "nodeGroups": [],
+  "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+  "tags": []
+}
